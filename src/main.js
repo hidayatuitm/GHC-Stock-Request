@@ -41,11 +41,11 @@ document.querySelector('#app').innerHTML = `
     <label class="full">Staff Access Code *<input name="access_code" type="password" required autocomplete="off" placeholder="Demo access code"></label>
   </div><div id="feedback" role="status" aria-live="polite"></div><button id="submit" class="primary" type="submit">Submit Spare Part Request</button></form></section>
   <section id="my-requests-panel" class="panel" hidden>
-    <div class="panelhead"><div><span class="eyebrow">REQUEST MANAGEMENT</span><h2>My Requests</h2><p>Find, edit or delete fictional test requests for the assignment demo.</p></div></div>
+    <div class="panelhead"><div><span class="eyebrow">REQUEST MANAGEMENT</span><h2>My Requests</h2><p>View, update and manage your stock requests.</p></div></div>
     <form id="lookup-form">
       <div class="fields">
         <label>Request ID *<input id="lookup-request-id" name="request_id" type="number" min="1" step="1" required placeholder="e.g. 101"></label>
-        <label>Staff Access Code *<input id="lookup-access-code" name="access_code" type="password" required placeholder="Same demo code used for submission" autocomplete="off"></label>
+        <label>Staff Access Code *<input id="lookup-access-code" name="access_code" type="password" required placeholder="Enter your staff access code" autocomplete="off"></label>
       </div>
       <button type="submit" class="primary" id="find-request">Find My Request</button>
     </form>
