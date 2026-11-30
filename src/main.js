@@ -41,12 +41,12 @@ document.querySelector('#app').innerHTML = `
     <label class="full">Staff Access Code *<input name="access_code" type="password" required autocomplete="off" placeholder="Demo access code"></label>
   </div><div id="feedback" role="status" aria-live="polite"></div><button id="submit" class="primary" type="submit">Submit Spare Part Request</button></form></section>
   <section id="my-requests-panel" class="panel" hidden>
-    <div class="panelhead"><div><span class="eyebrow">REQUEST MANAGEMENT</span><h2>My Requests</h2><p>View, edit or cancel your own pending requests.</p></div></div>
-    <div class="manage-note">To protect requests, use the Request ID and one-time Private Management Code shown after submission. Requests created before this feature cannot be managed here. Only Pending requests can be edited or deleted.</div>
+    <div class="panelhead"><div><span class="eyebrow">REQUEST MANAGEMENT</span><h2>My Requests</h2><p>Find, edit or delete fictional test requests for the assignment demo.</p></div></div>
+    <div class="manage-note">Assignment demo only: use fictional data and an Incident Ticket Number starting with TEST-CRUD- (for example TEST-CRUD-002). Enter your Request ID and shared Staff Access Code. Only Pending demo requests can be edited or deleted.</div>
     <form id="lookup-form">
       <div class="fields">
         <label>Request ID *<input id="lookup-request-id" name="request_id" type="number" min="1" step="1" required placeholder="e.g. 101"></label>
-        <label>Private Management Code *<input id="lookup-token" name="management_code" type="password" minlength="64" maxlength="64" pattern="[a-fA-F0-9]{64}" required placeholder="64-character code" autocomplete="off"></label>
+        <label>Staff Access Code *<input id="lookup-access-code" name="access_code" type="password" required placeholder="Same demo code used for submission" autocomplete="off"></label>
       </div>
       <button type="submit" class="primary" id="find-request">Find My Request</button>
     </form>
@@ -63,8 +63,8 @@ document.querySelector('#app').innerHTML = `
         <button class="secondary-button" type="button" id="stop-editing">Cancel Editing</button>
       </form>
       <div id="manage-actions" class="manage-actions">
-        <button type="button" class="primary" id="edit-request">Edit Request</button>
-        <button type="button" class="danger-button" id="delete-request">Delete Request</button>
+        <button type="button" class="action-edit" id="edit-request">✎ Edit Request</button>
+        <button type="button" class="action-delete" id="delete-request">▤ Delete Request</button>
       </div>
     </div>
   </section>
@@ -124,31 +124,16 @@ $('#request-form').addEventListener('submit', async e => {
     const heading = document.createElement('strong');
     heading.textContent = `Request #${result.request_id} saved successfully. Status: Pending.`;
     output.append(heading);
-    if (result.management_code) {
-      const note = document.createElement('p');
-      note.textContent = 'IMPORTANT: Save your Private Management Code now. It is shown only once and cannot be retrieved later.';
-      const token = document.createElement('code');
-      token.className = 'management-token';
-      token.textContent = result.management_code;
-      const copy = document.createElement('button');
-      copy.type = 'button';
-      copy.className = 'secondary-button';
-      copy.textContent = 'Copy Management Code';
-      copy.addEventListener('click', async () => {
-        try { await navigator.clipboard.writeText(result.management_code); copy.textContent = 'Copied'; }
-        catch { copy.textContent = 'Copy manually from the code above'; }
-      });
-      const idNote = document.createElement('p');
-      idNote.textContent = `For My Requests, use Request ID: ${result.request_id}`;
-      output.append(note, token, copy, idNote);
-    }
+    const idNote = document.createElement('p');
+    idNote.textContent = 'Keep your Request ID for the My Requests tab. Management is available only for fictional TEST-CRUD- tickets.';
+    output.append(idNote);
     f.reset();
   } catch(err) {output.className='error';output.textContent=err.message;}
   finally {button.disabled=false;button.textContent='Submit Spare Part Request';}
 });
 // STEP 10B: My Requests UI uses the same-origin Vercel API; never query Supabase directly.
 let activeRequest = null;
-let access = null; // kept only in this browser tab's memory; not saved in browser storage
+let access = null; // demo staff code kept in memory only; never stored in browser storage
 function setManageFeedback(message, kind = '') {
   const box = $('#manage-feedback');
   box.className = kind;
@@ -211,15 +196,15 @@ $('#lookup-form').addEventListener('submit', async e => {
   forgetManagedRequest();
   setManageFeedback('');
   const request_id = Number($('#lookup-request-id').value);
-  const management_code = $('#lookup-token').value.trim().toLowerCase();
-  if (!Number.isSafeInteger(request_id) || request_id <= 0 || !/^[a-f0-9]{64}$/.test(management_code)) {
-    setManageFeedback('Enter a valid Request ID and the complete 64-character Management Code.', 'error');
+  const access_code = $('#lookup-access-code').value;
+  if (!Number.isSafeInteger(request_id) || request_id <= 0 || !access_code.trim()) {
+    setManageFeedback('Enter a valid Request ID and Staff Access Code.', 'error');
     return;
   }
   const button = $('#find-request'); setBusy(button, true, 'Searching...', 'Find My Request');
   try {
-    const result = await manageRequest({action:'read', request_id, management_code});
-    access = {request_id, management_code};
+    const result = await manageRequest({action:'read', request_id, access_code});
+    access = {request_id, access_code};
     displayManagedRequest(result.request);
     setManageFeedback('Request found.', 'success');
   } catch (err) {setManageFeedback(err.message, 'error');}
@@ -257,7 +242,7 @@ $('#edit-request-form').addEventListener('submit', async e => {
 $('#delete-request').addEventListener('click', async () => {
   if (!activeRequest || !access) return;
   if (!window.confirm(`Permanently delete Request #${activeRequest.request_id}? This cannot be undone.`)) return;
-  const button = $('#delete-request'); setBusy(button, true, 'Deleting...', 'Delete Request');
+  const button = $('#delete-request'); setBusy(button, true, 'Deleting...', '▤ Delete Request');
   try {
     const id = activeRequest.request_id;
     await manageRequest({...access, action:'delete'});
@@ -265,7 +250,7 @@ $('#delete-request').addEventListener('click', async () => {
     $('#lookup-form').reset();
     setManageFeedback(`Request #${id} deleted successfully.`, 'success');
   } catch (err) {setManageFeedback(err.message, 'error');}
-  finally {setBusy(button, false, 'Deleting...', 'Delete Request');}
+  finally {setBusy(button, false, 'Deleting...', '▤ Delete Request');}
 });
 
 async function load() {
