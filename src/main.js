@@ -42,7 +42,6 @@ document.querySelector('#app').innerHTML = `
   </div><div id="feedback" role="status" aria-live="polite"></div><button id="submit" class="primary" type="submit">Submit Spare Part Request</button></form></section>
   <section id="my-requests-panel" class="panel" hidden>
     <div class="panelhead"><div><span class="eyebrow">REQUEST MANAGEMENT</span><h2>My Requests</h2><p>Find, edit or delete fictional test requests for the assignment demo.</p></div></div>
-    <div class="manage-note">Assignment demo only: use fictional data and an Incident Ticket Number starting with TEST-CRUD- (for example TEST-CRUD-002). Enter your Request ID and shared Staff Access Code. Only Pending demo requests can be edited or deleted.</div>
     <form id="lookup-form">
       <div class="fields">
         <label>Request ID *<input id="lookup-request-id" name="request_id" type="number" min="1" step="1" required placeholder="e.g. 101"></label>
