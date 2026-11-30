@@ -21,7 +21,11 @@ document.querySelector('#app').innerHTML = `
 <header class="topbar"><div class="container barinner"><div class="brand"><span class="brandmark">go<span>HUB</span></span><div><b>Go Hub Capital</b><small>SPARE PART REQUEST MANAGEMENT</small></div></div><span class="pill">Technician Portal</span></div></header>
 <main class="container">
   <section class="hero"><span class="eyebrow">STAFF PORTAL</span><h1>Find a spare part.<br><em>Submit a request.</em></h1><p>Check available stock and record a spare part request in a few simple steps.</p></section>
-  <section class="panel"><div class="panelhead"><div><h2>Available Spare Parts</h2><p>Find an item by name or category.</p></div><span id="count" class="count">8 items</span></div>
+  <nav class="portal-tabs" aria-label="Technician portal sections">
+    <button id="tab-stock" type="button" class="portal-tab active" aria-selected="true">Spare Parts</button>
+    <button id="tab-requests" type="button" class="portal-tab" aria-selected="false">My Requests</button>
+  </nav>
+  <section id="inventory-panel" class="panel"><div class="panelhead"><div><h2>Available Spare Parts</h2><p>Find an item by name or category.</p></div><span id="count" class="count">8 items</span></div>
   <div class="filters"><input id="search" type="search" placeholder="Search spare part or category..." aria-label="Search spare parts" /><select id="category" aria-label="Filter category"><option value="">All categories</option></select></div>
   <div id="notice" class="notice">Loading stock data...</div><div id="list" class="parts"></div></section>
   <section id="request-section" class="panel form-panel" hidden><div class="panelhead"><div><span class="eyebrow">REQUEST FORM</span><h2>Request a spare part</h2><p id="selected-item"></p></div><button type="button" id="close" class="linkbutton">Close ✕</button></div>
@@ -36,6 +40,34 @@ document.querySelector('#app').innerHTML = `
     <label class="full">Remark / Comment<textarea name="remark" maxlength="500" placeholder="Optional information"></textarea></label>
     <label class="full">Staff Access Code *<input name="access_code" type="password" required autocomplete="off" placeholder="Demo access code"></label>
   </div><div id="feedback" role="status" aria-live="polite"></div><button id="submit" class="primary" type="submit">Submit Spare Part Request</button></form></section>
+  <section id="my-requests-panel" class="panel" hidden>
+    <div class="panelhead"><div><span class="eyebrow">REQUEST MANAGEMENT</span><h2>My Requests</h2><p>Find, edit or delete fictional test requests for the assignment demo.</p></div></div>
+    <div class="manage-note">Assignment demo only: use fictional data and an Incident Ticket Number starting with TEST-CRUD- (for example TEST-CRUD-002). Enter your Request ID and shared Staff Access Code. Only Pending demo requests can be edited or deleted.</div>
+    <form id="lookup-form">
+      <div class="fields">
+        <label>Request ID *<input id="lookup-request-id" name="request_id" type="number" min="1" step="1" required placeholder="e.g. 101"></label>
+        <label>Staff Access Code *<input id="lookup-access-code" name="access_code" type="password" required placeholder="Same demo code used for submission" autocomplete="off"></label>
+      </div>
+      <button type="submit" class="primary" id="find-request">Find My Request</button>
+    </form>
+    <div id="manage-feedback" role="status" aria-live="polite"></div>
+    <div id="managed-request" hidden>
+      <div id="request-summary" class="manage-summary"></div>
+      <form id="edit-request-form" hidden>
+        <div class="fields">
+          <label>Quantity Required *<input name="quantity_requested" type="number" min="1" step="1" required></label>
+          <label class="full">Problem Description *<textarea name="problem_description" maxlength="2000" required></textarea></label>
+          <label class="full">Remark / Comment<textarea name="remark" maxlength="500"></textarea></label>
+        </div>
+        <button class="primary" type="submit" id="save-request">Save Changes</button>
+        <button class="secondary-button" type="button" id="stop-editing">Cancel Editing</button>
+      </form>
+      <div id="manage-actions" class="manage-actions">
+        <button type="button" class="action-edit" id="edit-request">✎ Edit Request</button>
+        <button type="button" class="action-delete" id="delete-request">▤ Delete Request</button>
+      </div>
+    </div>
+  </section>
 </main><footer>Go Hub Capital · Stock Request Management System · Assignment demo</footer>`;
 
 function render() {
@@ -52,12 +84,25 @@ function render() {
 function openForm(id) {
   selected = items.find(i => i.item_id === id);
   if (!selected) return;
-  $('#request-form').reset(); $('#feedback').textContent = '';
+  $('#request-form').reset(); $('#feedback').replaceChildren();
   $('#selected-item').textContent = `${selected.item_name} · ${selected.quantity_available} available`;
   $('#request-form').elements.quantity_requested.max = selected.quantity_available;
   $('#request-section').hidden = false;
   $('#request-section').scrollIntoView({behavior:'smooth',block:'start'});
 }
+function showTab(name) {
+  const showStock = name === 'stock';
+  $('#inventory-panel').hidden = !showStock;
+  $('#my-requests-panel').hidden = showStock;
+  if (!showStock) $('#request-section').hidden = true;
+  else if (selected) $('#request-section').hidden = false;
+  $('#tab-stock').classList.toggle('active', showStock);
+  $('#tab-requests').classList.toggle('active', !showStock);
+  $('#tab-stock').setAttribute('aria-selected', String(showStock));
+  $('#tab-requests').setAttribute('aria-selected', String(!showStock));
+}
+$('#tab-stock').addEventListener('click', () => showTab('stock'));
+$('#tab-requests').addEventListener('click', () => showTab('requests'));
 $('#close').addEventListener('click',()=>{ $('#request-section').hidden = true; selected = null; });
 $('#search').addEventListener('input',render);
 $('#category').addEventListener('change',render);
@@ -74,11 +119,140 @@ $('#request-form').addEventListener('submit', async e => {
     const response = await fetch('/api/requests', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
     const result = await response.json();
     if (!response.ok) throw new Error(result.error || 'Request failed');
-    output.className='success';output.textContent=`Request #${result.request_id} saved successfully. Status: Pending.`;
+    output.className='success';
+    output.replaceChildren();
+    const heading = document.createElement('strong');
+    heading.textContent = `Request #${result.request_id} saved successfully. Status: Pending.`;
+    output.append(heading);
+    const idNote = document.createElement('p');
+    idNote.textContent = 'Keep your Request ID for the My Requests tab. Management is available only for fictional TEST-CRUD- tickets.';
+    output.append(idNote);
     f.reset();
   } catch(err) {output.className='error';output.textContent=err.message;}
   finally {button.disabled=false;button.textContent='Submit Spare Part Request';}
 });
+// STEP 10B: My Requests UI uses the same-origin Vercel API; never query Supabase directly.
+let activeRequest = null;
+let access = null; // demo staff code kept in memory only; never stored in browser storage
+function setManageFeedback(message, kind = '') {
+  const box = $('#manage-feedback');
+  box.className = kind;
+  box.textContent = message;
+}
+function setBusy(button, busy, whenBusy, whenReady) {
+  button.disabled = busy;
+  button.textContent = busy ? whenBusy : whenReady;
+}
+async function manageRequest(body) {
+  const response = await fetch('/api/manage', {
+    method: 'POST', headers: {'Content-Type':'application/json'},
+    body: JSON.stringify(body), cache: 'no-store'
+  });
+  let result;
+  try { result = await response.json(); } catch { throw new Error('Server returned an invalid response'); }
+  if (!response.ok) throw new Error(result.error || 'Unable to manage request');
+  return result;
+}
+function forgetManagedRequest() {
+  activeRequest = null;
+  access = null;
+  $('#managed-request').hidden = true;
+  $('#edit-request-form').hidden = true;
+  $('#manage-actions').hidden = false;
+  $('#request-summary').replaceChildren();
+}
+function displayManagedRequest(record) {
+  activeRequest = record;
+  $('#managed-request').hidden = false;
+  $('#edit-request-form').hidden = true;
+  const pending = record.request_status === 'Pending';
+  $('#manage-actions').hidden = !pending;
+  const grid = [
+    ['Request ID', record.request_id], ['Status', record.request_status],
+    ['Item ID', record.item_id], ['Quantity', record.quantity_requested],
+    ['Technician', record.requester_name], ['Email', record.requester_email],
+    ['Phone', record.phone_number], ['Ticket Number', record.incident_ticket_number],
+    ['Region', record.region], ['Problem Description', record.problem_description],
+    ['Remark', record.remark || '—'], ['Submitted', record.request_date]
+  ];
+  const summary = $('#request-summary');
+  summary.replaceChildren();
+  const title = document.createElement('h3'); title.textContent = 'Request Details'; summary.append(title);
+  const dl = document.createElement('dl');
+  for (const [label, value] of grid) {
+    const dt = document.createElement('dt'); dt.textContent = label;
+    const dd = document.createElement('dd'); dd.textContent = String(value ?? '—');
+    dl.append(dt, dd);
+  }
+  summary.append(dl);
+  const form = $('#edit-request-form');
+  form.elements.quantity_requested.value = record.quantity_requested;
+  form.elements.problem_description.value = record.problem_description;
+  form.elements.remark.value = record.remark || '';
+  if (!pending) setManageFeedback('This request is not Pending and cannot be edited or deleted.');
+}
+$('#lookup-form').addEventListener('submit', async e => {
+  e.preventDefault();
+  forgetManagedRequest();
+  setManageFeedback('');
+  const request_id = Number($('#lookup-request-id').value);
+  const access_code = $('#lookup-access-code').value;
+  if (!Number.isSafeInteger(request_id) || request_id <= 0 || !access_code.trim()) {
+    setManageFeedback('Enter a valid Request ID and Staff Access Code.', 'error');
+    return;
+  }
+  const button = $('#find-request'); setBusy(button, true, 'Searching...', 'Find My Request');
+  try {
+    const result = await manageRequest({action:'read', request_id, access_code});
+    access = {request_id, access_code};
+    displayManagedRequest(result.request);
+    setManageFeedback('Request found.', 'success');
+  } catch (err) {setManageFeedback(err.message, 'error');}
+  finally {setBusy(button, false, 'Searching...', 'Find My Request');}
+});
+$('#edit-request').addEventListener('click', () => {
+  if (!activeRequest || activeRequest.request_status !== 'Pending') return;
+  $('#edit-request-form').hidden = false;
+  $('#manage-actions').hidden = true;
+  setManageFeedback('Edit the fields, then click Save Changes.');
+});
+$('#stop-editing').addEventListener('click', () => {
+  $('#edit-request-form').hidden = true;
+  $('#manage-actions').hidden = false;
+  setManageFeedback('Editing cancelled.');
+});
+$('#edit-request-form').addEventListener('submit', async e => {
+  e.preventDefault();
+  if (!activeRequest || !access) return;
+  const form = e.currentTarget;
+  const quantity_requested = Number(form.elements.quantity_requested.value);
+  const problem_description = form.elements.problem_description.value.trim();
+  const remark = form.elements.remark.value.trim();
+  if (!Number.isSafeInteger(quantity_requested) || quantity_requested < 1 || !problem_description) {
+    setManageFeedback('Enter a valid quantity and problem description.', 'error'); return;
+  }
+  const button = $('#save-request'); setBusy(button, true, 'Saving...', 'Save Changes');
+  try {
+    const result = await manageRequest({...access, action:'update', quantity_requested, problem_description, remark});
+    displayManagedRequest(result.request);
+    setManageFeedback('Request updated successfully.', 'success');
+  } catch (err) {setManageFeedback(err.message, 'error');}
+  finally {setBusy(button, false, 'Saving...', 'Save Changes');}
+});
+$('#delete-request').addEventListener('click', async () => {
+  if (!activeRequest || !access) return;
+  if (!window.confirm(`Permanently delete Request #${activeRequest.request_id}? This cannot be undone.`)) return;
+  const button = $('#delete-request'); setBusy(button, true, 'Deleting...', '▤ Delete Request');
+  try {
+    const id = activeRequest.request_id;
+    await manageRequest({...access, action:'delete'});
+    forgetManagedRequest();
+    $('#lookup-form').reset();
+    setManageFeedback(`Request #${id} deleted successfully.`, 'success');
+  } catch (err) {setManageFeedback(err.message, 'error');}
+  finally {setBusy(button, false, 'Deleting...', '▤ Delete Request');}
+});
+
 async function load() {
   try {
     const response = await fetch('/api/items', {headers:{'Accept':'application/json'}});
