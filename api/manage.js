@@ -66,14 +66,14 @@ export default async function handler(req, res) {
       .from('stock_request')
       .select(columns)
       .eq('request_id', request_id)
-      .like('incident_ticket_number', 'TEST-CRUD-%')
+      .like('incident_ticket_number', 'HKTMB-%')
       .maybeSingle();
 
     if (readError) throw readError;
 
     if (!record) {
       return reply(res, 404, {
-        error: 'Demo request not found'
+        error: 'Data request not found'
       });
     }
 
@@ -136,7 +136,7 @@ export default async function handler(req, res) {
           updated_at: new Date().toISOString()
         })
         .eq('request_id', request_id)
-        .like('incident_ticket_number', 'TEST-CRUD-%')
+        .like('incident_ticket_number', 'HKTMB-%')
         .eq('request_status', 'Pending')
         .select(columns)
         .maybeSingle();
@@ -160,7 +160,7 @@ export default async function handler(req, res) {
       .from('stock_request')
       .delete()
       .eq('request_id', request_id)
-      .like('incident_ticket_number', 'TEST-CRUD-%')
+      .like('incident_ticket_number', 'HKTMB-%')
       .eq('request_status', 'Pending')
       .select('request_id')
       .maybeSingle();
