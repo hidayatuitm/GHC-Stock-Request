@@ -90,8 +90,7 @@ export default async function handler(req, res) {
         quantity_requested,
         problem_description,
         remark,
-        request_status: 'Pending',
-        request_access_token_hash: null
+        request_status: 'Pending'
       })
       .select('request_id')
       .single();
